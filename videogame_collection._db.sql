@@ -67,10 +67,10 @@ create table galeria_coleccion(
     creado_en DATETIME not null DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (coleccion) REFERENCES colecciones(id) ON DELETE CASCADE,
     FOREIGN KEY (juego) REFERENCES juegos(id) ON DELETE CASCADE
-)
+);
 
 
-CREATE TABLE mensjes (
+CREATE TABLE mensajes (
   id INT NOT NULL AUTO_INCREMENT primary key,
   remitente_id INT NULL,
   remitente_nombre VARCHAR(100) NOT NULL,
@@ -81,7 +81,7 @@ CREATE TABLE mensjes (
   creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (remitente_id) REFERENCES usuarios(id) ON DELETE SET NULL,
   FOREIGN KEY (destinatario_id) REFERENCES usuarios(id) ON DELETE SET NULL
-)
+);
 
 
 SET GLOBAL log_bin_trust_function_creators = 1; 
@@ -101,17 +101,7 @@ CREATE TRIGGER borrar_coleccion_usuario_borrado
 BEFORE DELETE ON usuarios
 FOR EACH ROW
 BEGIN
-    -- Obtener el id de la coleccion del usuario
-    DECLARE id_coleccion INT;
-
-    SELECT c.id
-    from coleccion_juegos cj join colecciones c on cj.coleccion = c.id
-    where c.usuario = OLD.id
-    INTO id_coleccion;
-
-    -- Borrar los juegos de la coleccion
-    DELETE FROM coleccion_juegos WHERE coleccion = id_coleccion;
-    -- Borrar la coleccion
+    DELETE FROM coleccion_juegos WHERE coleccion IN (SELECT id FROM colecciones WHERE usuario = OLD.id);
     DELETE FROM colecciones WHERE usuario = OLD.id;
 END$$
 

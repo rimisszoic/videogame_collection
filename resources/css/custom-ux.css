@@ -1,0 +1,184 @@
+:root {
+    --ga-bg: #f4f6f9;
+    --ga-card-radius: 14px;
+    --ga-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    --ga-shadow-hover: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+body {
+    background-color: var(--ga-bg);
+    color: #1e293b;
+}
+
+.navbar {
+    background-color: #ffffff !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    padding: 0.75rem 1rem;
+}
+
+.ga-card {
+    border: none;
+    border-radius: var(--ga-card-radius);
+    box-shadow: var(--ga-shadow);
+    overflow: hidden;
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
+    -webkit-transition: -webkit-transform 0.22s ease, box-shadow 0.22s ease;
+    -moz-transition: -moz-transform 0.22s ease, box-shadow 0.22s ease;
+    -o-transition: -o-transform 0.22s ease, box-shadow 0.22s ease;
+    background: #ffffff;
+}
+
+.ga-card:hover {
+    transform: translateY(-4px);
+    -webkit-transform: translateY(-4px);
+    -moz-transform: translateY(-4px);
+    -o-transform: translateY(-4px);
+    box-shadow: var(--ga-shadow-hover);
+}
+
+.ga-card-cover-wrap {
+    position: relative;
+    height: 220px;
+    background-color: #0f172a;
+    overflow: hidden;
+}
+
+.ga-card-cover-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+    -webkit-transition: -webkit-trasform 0.3s ease;
+    -moz-transition: -moz-transform 0.3s ease;
+    -o-transition: -o-transform 0.3s ease;
+}
+
+.ga-card:hover .ga-card-cover-wrap img {
+    transform: scale(1.04);
+    -webkit-transform: scale(1.04);
+    -moz-transform: scale(1.04);
+    -o-transform: scale(1.04);
+}
+
+.ga-badge-top-left {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    backdrop-filter: blur(6px);
+    background: rgba(15, 23, 42, 0.78);
+    color: #ffffff;
+    font-size: 0.75rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: 20px;
+}
+
+.ga-badge-top-right {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(255, 255, 255, 0.92);
+    color: #0f172a;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.28rem 0.55rem;
+    border-radius: 20px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.ga-edit-banner {
+    background: linear-gradient(90deg, #fff3cd, #ffe69c);
+    border: 1px solid #ffda6a;
+    color: #664d03;
+    border-radius: 10px;
+    padding: 0.65rem 1rem;
+    font-weight: 500;
+}
+
+.ga-empty-state {
+    background: #ffffff;
+    border: 2px dashed #cbd5e1;
+    border-radius: var(--ga-card-radius);
+    padding: 3rem 1.5rem;
+    text-align: center;
+    color: #64748b;
+}
+
+.ga-upload-preview {
+    max-height: 140px;
+    border-radius: 10px;
+    object-fit: cover;
+    border: 1px solid #e2e8f0;
+    display: none;
+    margin-top: 0.5rem;
+}
+
+.ga-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    -moz-overflow-scrolling: touch;
+    -o-overflow-scrolling: touch;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: var(--ga-shadow);
+}
+
+.ga-table-scroll table {
+    min-width: 680px;
+    margin-bottom: 0;
+    white-space: nowrap;
+}
+
+.ga-table-scroll::-webkit-scrollbar {
+    height: 8px;
+}
+
+.ga-table-scroll::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 0 0 12px 12px;
+}
+
+.ga-table-scroll::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 999px;
+}
+
+.ga-table-scroll::-webkit-scrollbar-thumb:hover {
+    background: #64748b;
+}
+
+.ga-table-scroll::-moz-scrollbar {
+    height: 8px;
+}
+
+.ga-table-scroll::-moz-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 0 0 12px 12px;
+}
+
+.ga-table-scroll::-moz-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 999px;
+}
+
+.ga-table-scroll::-moz-scrollbar-thumb:hover {
+    background: #64748b;
+}
+
+.ga-table-scroll::-o-scrollbar {
+    height: 8px;
+}
+
+.ga-table-scroll::-o-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 0 0 12px 12px;
+}
+
+.ga-table-scroll::-o-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 999px;
+}
+
+.ga-table-scroll::-o-scrollbar-thumb:hover {
+    background: #64748b;
+}

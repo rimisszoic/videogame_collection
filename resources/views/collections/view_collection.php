@@ -1,332 +1,339 @@
 <?php
-if(session_status() == PHP_SESSION_NONE){
-    session_start();
+$pageTitle = 'Colección - Game Archive';
+require_once(dirname(__DIR__, 3) . '/config/auth_guard.php');
+
+$modelsDir = (defined('ROOT') && defined('MODELS'))
+    ? ROOT . MODELS
+    : dirname(__DIR__, 3) . '/model/';
+
+require_once($modelsDir . 'Collection.php');
+require_once($modelsDir . 'Gallery.php');
+require_once(dirname(__DIR__) . '/partials/header.php');
+
+$isLogged = isLoggedIn();
+$currentUserId = $isLogged ? (int) $_SESSION['user_id'] : 0;
+
+if (isset($_GET['user']) && is_numeric($_GET['user']) && (int) $_GET['user'] > 0) {
+    $requestedOwnerId = (int) $_GET['user'];
+    if (($_SESSION['active_collection_owner'] ?? null) !== $requestedOwnerId) {
+        $_SESSION['active_collection_owner'] = $requestedOwnerId;
+        $_SESSION['collection_edit_mode'] = false;
+    }
 }
-require_once(dirname(__DIR__,3).'/config/const.php');
-require_once(dirname(__DIR__,3).'/controller/ViewCollectionController.php');
-require_once(dirname(__DIR__,3).'/model/Collection.php');
-$collectionController = new ViewCollectionController();
-$_SESSION['user_collection_id']=$_GET['user'];
+
+$ownerId = (int) ($_SESSION['active_collection_owner'] ?? $currentUserId);
+if ($ownerId > 0 && empty($_SESSION['active_collection_owner'])) {
+    $_SESSION['active_collection_owner'] = $ownerId;
+}
+
+$isOwner = $isLogged && $ownerId > 0 && $ownerId === $currentUserId;
+$isEditMode = $isOwner && isCollectionEditActive();
+
+$collectionModel = new Collection();
+$ownerInfo = $ownerId > 0 ? $collectionModel->getCollectionByUserId($ownerId) : null;
+$collectionId = (int) ($ownerInfo['collectionId'] ?? 0);
+
+$platforms = $collectionModel->getPlatformsWithCounts();
+$genres = $collectionModel->getGenres();
+
+$filterPlatform = isset($_GET['platform']) && is_numeric($_GET['platform']) ? (int) $_GET['platform'] : null;
+$filterGenre = isset($_GET['genre']) && is_numeric($_GET['genre']) ? (int) $_GET['genre'] : null;
+$filterSearch = trim($_GET['q'] ?? '');
+
+$games = $ownerId > 0 ? $collectionModel->filterGames($ownerId, $filterPlatform, $filterGenre, $filterSearch) : [];
+$catalogGames = $isEditMode ? $collectionModel->filterGames(null, null, null, '') : [];
+
+$galleryModel = new Gallery();
+$galleryByGame = $collectionId > 0 ? $galleryModel->getPicturesByCollectionGroupedByGame($collectionId) : [];
 ?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Colección</title>
-    <!-- Bootstrap CSS -->
-    <link rel="stylesheet" href="../../bootstrap/css/bootstrap.min.css">
-    <!-- Font Awesome CSS -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-    <!-- Custom CSS -->
-    <link rel="stylesheet" href="../../css/passwords.css">
-</head>
-<body>
-    <!-- Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-light bg-light">
-        <div class="container-fluid">
-            <a class="navbar-brand" href="<?php echo BASE_URL; ?>">Game Archive</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse justify-content-between" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item">
-                        <a class="nav-link active" aria-current="page" href="<?php echo BASE_URL; ?>">Inicio</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/videogame_collection/collections.php">Colecciones</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="../contact.php">Contacto</a>
-                    </li>
-                </ul>
-                <ul class="navbar-nav">
-                    <?php if (isset($_SESSION['user_id'])): ?>
-                        <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                <?php echo ucfirst($_SESSION['user_nick']); ?>
-                            </a>
-                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
-                                <li><a class="dropdown-item" aria-current="page" href="/videogame_collection/router.php?action=user-profile"><i class="fa fa-user" aria-hidden="true"></i>&nbsp;Perfil</a></li>
-                                <li><a class="dropdown-item" href="<?php VIEWS.'/collections/view_collection?user='.$_SESSION['user_id']; ?>"><i class="fa fa-folder"></i>&nbsp;Colección</a></li>
-                                <li><hr class="dropdown-divider"></li>
-                                <li><a class="dropdown-item" href="/videogame_collection/router.php?action=logout"><i class="fa fa-sign-out" aria-hidden="true"></i>&nbsp;Cerrar Sesión</a></li>
-                            </ul>
-                        </li>
-                    <?php else: ?>
-                        <li class="nav-item ms-auto">
-                            <button type="button" class="btn btn-success rounded" data-bs-toggle="modal" data-bs-target="#loginModal">Entrar</button>
-                        </li>
-                    <?php endif; ?>
-                </ul>
+
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+            <h1 class="h3 mb-1">
+                Colección de <?php echo htmlspecialchars((string) ($ownerInfo['username'] ?? 'Usuario'), ENT_QUOTES, 'UTF-8'); ?>
+            </h1>
+            <p class="text-muted mb-0">
+                <?php echo count($games); ?> videojuego(s) ·
+                <span class="badge <?php echo $isEditMode ? 'bg-warning text-dark' : 'bg-secondary'; ?>">
+                    <?php echo $isEditMode ? 'Modo edición' : 'Modo lectura'; ?>
+                </span>
+            </p>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <?php if ($isOwner): ?>
+                <form action="/videogame_collection/controller/toggle_edit_mode.php" method="POST" class="d-inline">
+                    <button type="submit" class="btn <?php echo $isEditMode ? 'btn-warning' : 'btn-outline-secondary'; ?>" data-no-lock="1">
+                        <i class="fa fa-pencil"></i>
+                        <?php echo $isEditMode ? 'Salir de edición' : 'Activar edición'; ?>
+                    </button>
+                </form>
+            <?php endif; ?>
+
+            <div class="btn-group" role="group" aria-label="Exportar">
+                <a href="/videogame_collection/controller/export_collection.php?format=pdf" class="btn btn-outline-danger btn-sm">PDF</a>
+                <a href="/videogame_collection/controller/export_collection.php?format=csv" class="btn btn-outline-primary btn-sm">CSV</a>
+                <a href="/videogame_collection/controller/export_collection.php?format=excel" class="btn btn-outline-success btn-sm">Excel</a>
+                <a href="/videogame_collection/controller/export_collection.php?format=bin" class="btn btn-outline-dark btn-sm">.bin</a>
             </div>
         </div>
-    </nav>
-    
-    <!-- Login Modal -->
-    <div class="modal fade" id="loginModal" tabindex="-1" aria-labelledby="loginModalLabel" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="loginModalLabel">Iniciar Sesión</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+    </div>
+
+    <?php if ($isEditMode): ?>
+        <div class="ga-edit-banner mb-4">
+            <i class="fa fa-pencil-square-o"></i>
+            Modo edición activo: puedes añadir/quitar videojuegos y gestionar las fotografías propias de cada juego.
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-lg-5">
+                <div class="card ga-card h-100">
+                    <div class="card-body">
+                        <h6 class="fw-bold mb-3"><i class="fa fa-plus-circle text-success"></i> Añadir juego del catálogo</h6>
+                        <form action="/videogame_collection/controller/manage_collection.php" method="POST" class="d-flex gap-2">
+                            <input type="hidden" name="op" value="add_game">
+                            <select name="game_id" class="form-select form-select-sm" required>
+                                <option value="">Selecciona un videojuego</option>
+                                <?php foreach ($catalogGames as $cg): ?>
+                                    <option value="<?php echo (int) $cg['id']; ?>">
+                                        <?php echo htmlspecialchars($cg['juego'] . ' (' . $cg['plataforma'] . ')', ENT_QUOTES, 'UTF-8'); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <button type="submit" class="btn btn-success btn-sm">Añadir</button>
+                        </form>
+                    </div>
                 </div>
-                <div class="modal-body">
-                    <form action="/videogame_collection/router.php" method="post">
-                        <div class="mb-3">
-                            <label for="loginNick" class="form-label">Nick</label>
-                            <input type="text" class="form-control" id="loginNick" name="nick" required aria-label="Nombre de usuario">
-                            <div id="loginNickHelp" class="form-text"></div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="loginPassword" class="form-label">Contraseña</label>
-                            <div class="input-group">
-                                <input type="password" class="form-control" id="loginPassword" name="password" required aria-label="Contraseña" onpaste="return false">
-                                <button class="btn btn-outline-secondary password-toggle-icon" type="button" id="loginPasswordToggle" aria-label="Mostrar contraseña">
-                                    <i class="fa fa-eye"></i>
-                                </button>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="card ga-card h-100">
+                    <div class="card-body">
+                        <h6 class="fw-bold mb-3"><i class="fa fa-camera text-info"></i> Subir foto a un videojuego</h6>
+                        <form action="/videogame_collection/controller/gallery_upload.php" method="POST" enctype="multipart/form-data" class="row g-2">
+                            <div class="col-md-4">
+                                <select name="game_id" class="form-select form-select-sm" required>
+                                    <option value="">Juego...</option>
+                                    <?php foreach ($games as $g): ?>
+                                        <option value="<?php echo (int) $g['id']; ?>"><?php echo htmlspecialchars($g['juego'], ENT_QUOTES, 'UTF-8'); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
                             </div>
-                            <div id="loginPasswordHelp" class="form-text"></div>
-                        </div>
-                        <input type="hidden" name="action" value="login">
-                        <button type="submit" class="btn btn-primary">Iniciar Sesión</button>
-                    </form>
-                    <div class="text-center mt-3">
-                        <p>¿No tienes cuenta? <a href="#" data-bs-toggle="modal" data-bs-target="#registerModal">Regístrate aquí</a></p>
+                            <div class="col-md-4">
+                                <input type="file" name="gallery_photo" class="form-control form-control-sm" accept="image/*" data-preview-target="#galleryPreview" required>
+                            </div>
+                            <div class="col-md-4">
+                                <input type="text" name="description" class="form-control form-control-sm" placeholder="Descripción opcional">
+                            </div>
+                            <div class="col-12 d-flex justify-content-between align-items-center">
+                                <img id="galleryPreview" class="ga-upload-preview" alt="Vista previa">
+                                <button type="submit" class="btn btn-info text-white btn-sm ms-auto">Subir foto</button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
-
-    <!-- Register Modal -->
-    <div class="modal fade" id="registerModal" tabindex="-1" aria-labelledby="registerModalLabel" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="registerModalLabel">Registrarse</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                </div>
-                <div class="modal-body">
-                    <?php $dobInvalidCookie=isset($_COOKIE['dob_invalid']) ? true : false; ?>
-                    <form action="/videogame_collection/router.php" method="post" <?php if ($dobInvalidCookie) echo 'onsubmit="return false"'; ?>>
-                        <div class="mb-3">
-                            <label for="registerName" class="form-label">Nombre</label>
-                            <input type="text" class="form-control" id="registerName" name="name" required aria-label="Nombre">
-                            <div id="registerNameHelp" class="form-text"></div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="registerNick" class="form-label">Nick</label>
-                            <input type="text" class="form-control" id="registerNick" name="nick" required aria-label="Nombre de usuario">
-                            <div id="registerNickHelp" class="form-text"></div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="registerDob" class="form-label">Fecha de Nacimiento</label>
-                            <input type="date" class="form-control" id="registerDob" name="dob" required aria-label="Fecha de nacimiento" max="<?php echo date('Y-m-d', strtotime('-14 years')); ?>">
-                            <div id="registerDobbHelp" class="form-text"></div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="registerEmail" class="form-label">Correo electrónico</label>
-                            <input type="email" class="form-control" id="registerEmail" name="email" required aria-label="Correo electrónico">
-                            <div id="registerEmailHelp" class="form-text"></div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="registerPassword" class="form-label">Contraseña</label>
-                            <div class="input-group">
-                                <input type="password" class="form-control" id="registerPassword" name="registerPassword" required aria-label="Contraseña" onpaste="return false">
-                                <button class="btn btn-outline-secondary password-toggle-icon" type="button" id="registerPasswordToggle" aria-label="Mostrar contraseña">
-                                    <i class="fa fa-eye"></i>
-                                </button>
-                            </div>
-                            <div class="password-strength mb-3">
-                                <div class="strength-bar"></div>
-                                <div class="strength-text"></div>
-                            </div>
-                            <div class="pswd_info">
-                                <div class="notify error">La contraseña debe cumplir los siguientes requisitos:</div>
-                                <ul>
-                                    <li id="letter" class="invalid">Al menos <strong>una letra</strong></li>
-                                    <li id="capital" class="invalid">Al menos <strong>una letra mayúscula</strong></li>
-                                    <li id="number" class="invalid">Al menos <strong>un número</strong></li>
-                                    <li id="length" class="invalid">Al menos <strong>8 caracteres</strong></li>
-                                    <li id="match" class="invalid">Las contraseñas <strong>deben coincidir</strong></li>
-                                    <li id="blank" class="invalid">Las contraseñas <strong>no deben tener espacios</strong></li>
-                                </ul>
-                            </div>
-                            <div id="registerPasswordHelp" class="form-text"></div>
-                        </div>
-                        <div class="mb-3">
-                            <label for="confirmPassword" class="form-label">Confirmar contraseña</label>
-                            <div class="input-group">
-                                <input type="password" class="form-control" id="confirmPassword" name="confirmPassword" required aria-label="Confirmar contraseña" onpaste="return false">
-                                <button class="btn btn-outline-secondary password-toggle-icon" type="button" id="confirmPasswordToggle" aria-label="Mostrar contraseña">
-                                    <i class="fa fa-eye"></i>
-                                </button>
-                            </div>
-                            <div id="confirmPasswordHelp" class="form-text"></div>
-                        </div>
-                        <input type="hidden" name="action" value="register">
-                        <button type="submit" class="btn btn-primary">Registrarse</button>
-                    </form>
-                    <div class="text-center mt-3">
-                        <p>¿Ya tienes cuenta? <a href="#" data-bs-toggle="modal" data-bs-target="#loginModal">Inicia sesión aquí</a></p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <?php if(isset($_SESSION['user_id']) && $_GET['user'] == $_SESSION['user_id']): ?>
-    <!-- Formulario de búsqueda -->
-    <div class="container-fluid mt-3">
-        <div class="d-flex justify-content-center">
-            <form id="search-form" method="POST">
-                <input type="text" id="search-query" name="search_query" placeholder="Buscar juego...">
-                <button type="submit">Buscar</button>
-            </form>
-        </div>
-    </div>
-
-    <!-- Lista de juegos encontrados -->
-    <div class="container-fluid mt-3 mb-3" id="search-results-container" style="display: none;">
-        <h2 class="mt-3 mb-3 text-center">Resultados de la Búsqueda</h2>
-        <div id="search-results" class="container-fluid mt-3 mb-3"></div>
-    </div>
-
-    <!-- Formulario para registrar un juego -->
-    <div class="container-fluid mt-3" id="register-game-form-container" style="display: none;">
-        <h2 class="mb-3">Registrar Nuevo Juego</h2>
-        <form id="register-game-form" method="POST" enctype="multipart/form-data" action="../../../controller/register_game.php">
-            <div class="mb-3">
-                <label for="game-title" class="form-label">Título del Juego</label>
-                <input type="text" class="form-control" id="game-title" name="game_title" required aria-label="Título del juego">
-            </div>
-            <div class="mb-3">
-                <label for="platform" class="form-label">Plataforma</label>
-                <select class="form-select" id="platform" name="platform" required aria-label="Plataforma">
-                    <?php
-                    $collectionController->getPlatforms();
-                    ?>
-                </select>
-            </div>
-            <div class="mb-3">
-                <label for="genre" class="form-label">Género</label>
-                <select class="form-select" id="genre" name="genre" required aria-label="Género">
-                    <?php
-                    $collectionController->getGenres();
-                    ?>
-                </select>
-            </div>
-            <div class="mb-3">
-                <label for="release-date" class="form-label">Fecha de Lanzamiento</label>
-                <input type="date" class="form-control" id="release-date" name="release_date" required aria-label="Fecha de lanzamiento">
-            </div>
-            <div class="mb-3">
-                <label for="cover" class="form-label">Portada</label>
-                <input type="file" class="form-control" id="cover" name="cover" required aria-label="Portada" onchange="previewImage(event)">
-            </div>
-            <!-- Vista previa de la imagen -->
-            <div id="coverPreviewContainer" class="mb-3" style="display: none;">
-                <label>Vista Previa:</label>
-                <img id="coverPreview" src="#" alt="Vista previa de la portada del juego" class="img-fluid" style="max-width: 200px;">
-            </div>
-            <input type="hidden" name="action" value="register_game">
-            <button type="submit" class="btn btn-primary">Registrar Juego</button>
-        </form>
-    </div>
     <?php endif; ?>
 
-    <!-- Modal para mostrar la portada del juego -->
-    <div class="modal fade" id="coverModal" tabindex="-1" aria-labelledby="coverModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="coverModalLabel">Portada del Juego</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    <!-- Filtro instantáneo + filtro servidor -->
+    <div class="card ga-card mb-4">
+        <div class="card-body">
+            <div class="row g-2 align-items-center">
+                <div class="col-md-4">
+                    <input type="text" id="quickCollectionSearch" class="form-control form-control-sm" placeholder="Filtro instantáneo (título, plataforma, género)...">
                 </div>
-                <div class="modal-body">
-                    <img id="coverImage" src="" class="img-fluid" alt="Portada del juego">
+                <div class="col-md-8">
+                    <form method="GET" action="view_collection.php" class="row g-2">
+                        <?php if ($ownerId > 0): ?>
+                            <input type="hidden" name="user" value="<?php echo $ownerId; ?>">
+                        <?php endif; ?>
+                        <?php if ($filterSearch !== ''): ?>
+                            <input type="hidden" name="q" value="<?php echo htmlspecialchars($filterSearch, ENT_QUOTES, 'UTF-8'); ?>">
+                        <?php endif; ?>
+                        <div class="col-sm-4">
+                            <select name="platform" class="form-select form-select-sm">
+                                <option value="">Todas las plataformas</option>
+                                <?php foreach ($platforms as $p): ?>
+                                    <option value="<?php echo (int) $p['id']; ?>" <?php echo $filterPlatform === (int) $p['id'] ? 'selected' : ''; ?>>
+                                        <?php echo htmlspecialchars($p['nombre'], ENT_QUOTES, 'UTF-8'); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-sm-4">
+                            <select name="genre" class="form-select form-select-sm">
+                                <option value="">Todos los géneros</option>
+                                <?php foreach ($genres as $g): ?>
+                                    <option value="<?php echo (int) $g['id']; ?>" <?php echo $filterGenre === (int) $g['id'] ? 'selected' : ''; ?>>
+                                        <?php echo htmlspecialchars($g['nombre'], ENT_QUOTES, 'UTF-8'); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-sm-4 d-flex gap-1">
+                            <button type="submit" class="btn btn-primary btn-sm w-100">Filtrar</button>
+                            <a href="view_collection.php<?php echo $ownerId > 0 ? '?user=' . $ownerId : ''; ?>" class="btn btn-outline-secondary btn-sm">Limpiar</a>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
     </div>
 
-    <?php
-    // Cargar los juegos de la colección
-    $collectionController = new ViewCollectionController();
-    $collectionController->getGames();
-    ?>
+    <?php if (empty($games)): ?>
+        <div class="ga-empty-state">
+            <i class="fa fa-gamepad fa-3x mb-3"></i>
+            <h5>No hay videojuegos en esta vista</h5>
+            <p class="mb-0"><?php echo $isEditMode ? 'Añade tu primer videojuego usando el formulario superior.' : 'No se encontraron juegos con los filtros actuales.'; ?></p>
+        </div>
+    <?php else: ?>
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-4">
+            <?php foreach ($games as $game): ?>
+                <?php
+                $gid = (int) $game['id'];
+                $photoCount = isset($galleryByGame[$gid]) ? count($galleryByGame[$gid]) : 0;
+                $searchStr = strtolower($game['juego'] . ' ' . $game['plataforma'] . ' ' . $game['genero']);
+                ?>
+                <div class="col game-card-item" data-search="<?php echo htmlspecialchars($searchStr, ENT_QUOTES, 'UTF-8'); ?>">
+                    <div class="card ga-card h-100">
+                        <div class="ga-card-cover-wrap">
+                            <img src="<?php echo htmlspecialchars($game['portada'], ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars($game['juego'], ENT_QUOTES, 'UTF-8'); ?>">
+                            <span class="ga-badge-top-left"><?php echo htmlspecialchars($game['plataforma'], ENT_QUOTES, 'UTF-8'); ?></span>
+                            <span class="ga-badge-top-right"><i class="fa fa-camera"></i> <?php echo $photoCount; ?></span>
+                        </div>
+                        <div class="card-body d-flex flex-column justify-content-between">
+                            <div>
+                                <h5 class="card-title h6 fw-bold mb-1"><?php echo htmlspecialchars($game['juego'], ENT_QUOTES, 'UTF-8'); ?></h5>
+                                <p class="text-muted small mb-3">
+                                    <?php echo htmlspecialchars($game['genero'], ENT_QUOTES, 'UTF-8'); ?> ·
+                                    <?php echo htmlspecialchars($game['fecha_lanzamiento'], ENT_QUOTES, 'UTF-8'); ?>
+                                </p>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-info open-game-gallery-btn"
+                                        data-game-id="<?php echo $gid; ?>"
+                                        data-game-title="<?php echo htmlspecialchars($game['juego'], ENT_QUOTES, 'UTF-8'); ?>"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#gameGalleryModal"
+                                        data-no-lock="1">
+                                    <i class="fa fa-picture-o"></i> Galería (<?php echo $photoCount; ?>)
+                                </button>
+                                <?php if ($isEditMode): ?>
+                                    <form action="/videogame_collection/controller/manage_collection.php" method="POST"
+                                          data-confirm-title="Quitar videojuego"
+                                          data-confirm="Se quitará este juego y sus fotos de tu colección."
+                                          data-confirm-btn="Sí, quitar">
+                                        <input type="hidden" name="op" value="remove_game">
+                                        <input type="hidden" name="game_id" value="<?php echo $gid; ?>">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa fa-trash"></i> Quitar</button>
+                                    </form>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+        <div id="emptyFilterMsg" class="ga-empty-state mt-4 d-none">
+            <i class="fa fa-search fa-2x mb-2"></i>
+            <p class="mb-0">Ningún juego coincide con tu búsqueda instantánea.</p>
+        </div>
+    <?php endif; ?>
+</div>
 
-    <!-- Bootstrap y scripts -->
-    <script src="../../bootstrap/js/bootstrap.bundle.min.js"></script>
-    <script src="../../js/jquery/jquery-3.7.1.min.js"></script>
-    <script src="../../js/bootstrap-notify/bootstrap-notify.min.js"></script>
-    <script src="../../js/notifications.js"></script>
-    <script src="../../js/passwords.js"></script>
-    <script>
-        // Script para manejar la búsqueda de juegos
-        $('#search-form').submit(function(event) {
-            event.preventDefault(); // Evita el envío del formulario por defecto
-            var formData = $(this).serialize(); // Serializa los datos del formulario
-            $.ajax({
-                type: 'POST',
-                url: '../../../controller/search_game.php',
-                data: formData,
-                dataType: 'json',
-                success: function(response) {
-                    // Limpia el contenedor de resultados de búsqueda
-                    $('#search-results').empty();
-                    if (response.error) {
-                        // Si hay un error, muestra el mensaje de error
-                        $('#search-results-container').hide();
-                        $('#register-game-form-container').show();
-                        $('#search-results-container').append('<div class="alert alert-danger" role="alert">' + response.error + '</div>');
-                    } else {
-                        // Muestra los juegos encontrados
-                        $('#search-results-container').show();
-                        $('#register-game-form-container').hide();
-                        $.each(response, function(index, game) {
-                            $('#search-results').append(
-                                '<div class="card">' +
-                                    '<div class="card-header">' + game.juego_nombre + '</div>' +
-                                    '<div class="card-body">' +
-                                        '<h5 class="card-title">Plataforma: ' + game.plataforma + '</h5>' +
-                                        '<p class="card-text">Género: ' + game.genero + '</p>' +
-                                        '<p class="card-text">Fecha de lanzamiento: ' + game.fecha_lanzamiento+ '</p>' +
-                                        '<img src="' + game.portada + '" class="img-fluid cover-image" alt="Portada">' +
-                                        '<br>'+
-                                        '<a href="../../../controller/add_game.php?id=' + game.id + '" class="btn btn-primary add-game-btn mt-3">Añadir</a>' +
-                                    '</div>' +
-                                '</div>'
-                            );
-                        });
-                    }
-                },
-                error: function(xhr, status, error) {
-                    console.error(xhr.responseText);
-                }
-            });
-        });
+<!-- Modal con carrusel dinámico por videojuego -->
+<div class="modal fade" id="gameGalleryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="gameGalleryModalLabel">Galería</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body" id="gameGalleryModalBody"></div>
+        </div>
+    </div>
+</div>
 
-        // Script para mostrar la portada del juego en el modal
-        $(document).on('click', '.cover-image', function() {
-            var coverSrc = $(this).attr('src');
-            $('#coverImage').attr('src', coverSrc);
-            $('#coverModal').modal('show');
-        });
+<script>
+(function () {
+    const galleryByGame = <?php echo json_encode($galleryByGame, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+    const isEditMode = <?php echo $isEditMode ? 'true' : 'false'; ?>;
+    const titleEl = document.getElementById('gameGalleryModalLabel');
+    const bodyEl = document.getElementById('gameGalleryModalBody');
 
-        // Script para previsualizar la imagen de la portada del juego
-        function previewImage(event) {
-            var reader = new FileReader();
-            reader.onload = function() {
-                var coverPreview = document.getElementById('coverPreview');
-                coverPreview.src = reader.result;
+    function esc(s) {
+        return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    document.querySelectorAll('.open-game-gallery-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const gid = String(btn.dataset.gameId || '');
+            const gTitle = btn.dataset.gameTitle || 'Videojuego';
+            const pics = galleryByGame[gid] || [];
+            titleEl.textContent = 'Galería: ' + gTitle;
+
+            if (!pics.length) {
+                bodyEl.innerHTML = '<div class="alert alert-info mb-0">Este videojuego aún no tiene fotografías propias en esta colección.</div>';
+                return;
             }
-            reader.readAsDataURL(event.target.files[0]);
-            // Mostrar la vista previa
-            document.getElementById('coverPreviewContainer').style.display = 'block';
-        }
-    </script>
-</body>
-</html>
+
+            const items = pics.map((pic, i) => `
+                <div class="carousel-item${i === 0 ? ' active' : ''}">
+                    <img src="${esc(pic.imagen)}" class="d-block w-100 rounded" style="max-height:430px;object-fit:contain;background:#0f172a;" alt="Foto ${i + 1}">
+                </div>`).join('');
+
+            const controls = pics.length > 1 ? `
+                <button class="carousel-control-prev" type="button" data-bs-target="#perGameCarousel" data-bs-slide="prev">
+                    <span class="carousel-control-prev-icon"></span>
+                </button>
+                <button class="carousel-control-next" type="button" data-bs-target="#perGameCarousel" data-bs-slide="next">
+                    <span class="carousel-control-next-icon"></span>
+                </button>` : '';
+
+            const firstPic = pics[0];
+            const infoText = `1 / ${pics.length}${firstPic.descripcion ? ' · ' + esc(firstPic.descripcion) : ''}`;
+
+            const deleteBar = isEditMode ? `
+                <form action="/videogame_collection/controller/manage_collection.php" method="POST" class="m-0" id="deleteActivePhotoForm">
+                    <input type="hidden" name="op" value="delete_photo">
+                    <input type="hidden" name="photo_id" id="activePhotoIdInput" value="${parseInt(firstPic.id, 10)}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa fa-trash"></i> Borrar foto</button>
+                </form>` : '';
+
+            bodyEl.innerHTML = `
+                <div id="perGameCarousel" class="carousel slide" data-bs-ride="false" data-bs-interval="false">
+                    <div class="carousel-inner">${items}</div>
+                    ${controls}
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-3">
+                    <span class="text-muted small" id="carouselPhotoMeta">${infoText}</span>
+                    ${deleteBar}
+                </div>`;
+
+            const carouselEl = document.getElementById('perGameCarousel');
+            if (carouselEl) {
+                carouselEl.addEventListener('slid.bs.carousel', (ev) => {
+                    const idx = typeof ev.to === 'number' ? ev.to : 0;
+                    const currentPic = pics[idx];
+                    if (!currentPic) return;
+
+                    const metaEl = document.getElementById('carouselPhotoMeta');
+                    if (metaEl) {
+                        metaEl.textContent = `${idx + 1} / ${pics.length}${currentPic.descripcion ? ' · ' + esc(currentPic.descripcion) : ''}`;
+                    }
+
+                    const inputEl = document.getElementById('activePhotoIdInput');
+                    if (inputEl) {
+                        inputEl.value = parseInt(currentPic.id, 10);
+                    }
+                });
+            }
+        });
+    });
+})();
+</script>
+
+<?php require_once(dirname(__DIR__) . '/partials/footer.php'); ?>
