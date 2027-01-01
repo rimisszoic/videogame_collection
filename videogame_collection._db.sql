@@ -58,6 +58,32 @@ create table coleccion_juegos(
     FOREIGN KEY (juego) REFERENCES juegos(id)
 );
 
+create table galeria_coleccion(
+    id int not null auto_increment primary key,
+    coleccion int not null,
+    juego int not null,
+    imagen varchar(255) not null,
+    descripcion varchar(255) null,
+    creado_en DATETIME not null DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (coleccion) REFERENCES colecciones(id) ON DELETE CASCADE,
+    FOREIGN KEY (juego) REFERENCES juegos(id) ON DELETE CASCADE
+)
+
+
+CREATE TABLE mensjes (
+  id INT NOT NULL AUTO_INCREMENT primary key,
+  remitente_id INT NULL,
+  remitente_nombre VARCHAR(100) NOT NULL,
+  remitente_email VARCHAR(255) NULL,
+  destinatario_id INT NULL,
+  asunto VARCHAR(150) NOT NULL,
+  mensaje TEXT NOT NULL,
+  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (remitente_id) REFERENCES usuarios(id) ON DELETE SET NULL,
+  FOREIGN KEY (destinatario_id) REFERENCES usuarios(id) ON DELETE SET NULL
+)
+
+
 SET GLOBAL log_bin_trust_function_creators = 1; 
 
 DELIMITER $$
